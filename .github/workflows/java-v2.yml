@@ -1,9 +1,9 @@
 name: Java V2 integration
 on:
   push:
-    branches: [java-v2]
+    branches: [java-v2, java-v3]
   pull_request:
-    branches: [java-v2]
+    branches: [java-v2, java-v3]
 jobs:
   integration:
     runs-on: ubuntu-latest
