@@ -33,3 +33,6 @@ Available tables hide Release Table. Admin release requires served orders and ge
 
 ### V3.7 integrated POS and daily receipts
 Admin and waiter sidebar open POS inside their existing workspace, including bill history and More settings. Standalone /v3.html remains supported. Admin table invoice opens shared collect-payment dialog, supports split payments and refreshes after each receipt. Orders shows actual recorded receipts by payment timestamp in Asia/Kolkata, including older invoices paid today; unpaid invoice totals excluded. No payment gateway is implied.
+
+### V3.8 date-wise orders
+Admin Orders defaults to today (Asia/Kolkata), with date picker and previous/next day navigation. Orders are grouped by main order creation date, retaining all linked suborders even across midnight; receipts are counted independently by payment timestamp. /api/staff accepts optional date and returns order_day, preserving daily_payments for today. Kitchen queue and other admin views remain unchanged.

@@ -95,6 +95,13 @@ class CancellationIntegrationTest {
  assertEquals(n(after,"total")-first,n(adjusted,"total"));
  assertEquals(n(after,"cash")-first,n(adjusted,"cash"));
  assertEquals(n(after,"payment_count")-1,n(adjusted,"payment_count"));
+ String priorDate=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).minusDays(1).toString();
+ var historical=(Map<String,Object>)svc.staff(a,priorDate).get("order_day");
+ assertEquals(priorDate,historical.get("date"));assertTrue(n(historical,"cash")>=first);
+ assertEquals(n(adjusted,"total"),n((Map<String,Object>)svc.staff(a,priorDate).get("daily_payments"),"total"));
+ assertEquals(86400,n(historical,"end")-n(historical,"start"));
+ assertEquals(400,assertThrows(ApiException.class,()->svc.staff(a,"invalid")).status);
+ assertNull(svc.staff(k,priorDate).get("order_day"));
 
 
  }

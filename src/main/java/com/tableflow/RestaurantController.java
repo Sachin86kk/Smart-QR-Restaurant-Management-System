@@ -19,7 +19,7 @@ public class RestaurantController {
  @PostMapping("/api/logout") Object logout(@RequestHeader(value="Authorization",defaultValue="") String a){return svc.logout(a);}
  @PostMapping("/api/guest/{qr}") Object join(@PathVariable String qr,@RequestHeader(value="X-Guest",defaultValue="") String g){return svc.join(qr,g);}
  @GetMapping("/api/customer") Object customer(@RequestHeader(value="X-Guest",defaultValue="") String g){return svc.customer(g);}
- @GetMapping("/api/staff") Object staff(@RequestHeader(value="Authorization",defaultValue="") String a){return svc.staff(a);}
+ @GetMapping("/api/staff") Object staff(@RequestHeader(value="Authorization",defaultValue="") String a,@RequestParam(value="date",defaultValue="") String date){return svc.staff(a,date);}
  @PostMapping("/api/orders") Object order(@RequestHeader(value="X-Guest",defaultValue="") String g,@RequestBody JsonNode d){return svc.order(g,d);}
  @PostMapping("/api/orders/{id}/status") Object status(@RequestHeader(value="Authorization",defaultValue="") String a,@PathVariable long id,@RequestBody JsonNode d){return svc.orderStatus(a,id,d);}
  @PostMapping("/api/v3/orders/{id}/cancel") Object customerCancel(@RequestHeader(value="X-Guest",defaultValue="") String g,@PathVariable long id,@RequestBody JsonNode d){return svc.customerCancel(g,id,d);}
