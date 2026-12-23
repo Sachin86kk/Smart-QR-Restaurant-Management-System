@@ -71,7 +71,7 @@ def menu_list(c,all_items=False):
  return result
 def order_list(c,where='',args=()):
  result=rows(c,'SELECT id,table_id,table_label,status,total,note,created,updated FROM orders '+where+' ORDER BY id',args)
- for o in result: o['items']=rows(c,'SELECT name,qty,price,note FROM order_items WHERE order_id=? ORDER BY id',(o['id'],))
+ for o in result: o['items']=rows(c,'SELECT oi.name,oi.qty,oi.price,oi.note,COALESCE(m.emoji,\'🍽️\') AS emoji FROM order_items oi LEFT JOIN menu m ON m.id=oi.menu_id WHERE oi.order_id=? ORDER BY oi.id',(o['id'],))
  return result
 def required_str(d,k,n=120):
  s=d.get(k,'');
@@ -230,4 +230,6 @@ async def menu_edit(r:Request,mid:int=0):
    if not one(c,'SELECT id FROM menu WHERE id=?',(mid,)): fail('Menu item not found',404)
    c.execute('UPDATE menu SET name=?,category=?,description=?,price=?,veg=?,emoji=? WHERE id=?',(name,cat,desc,price,veg,emoji,mid)); c.execute('DELETE FROM recipes WHERE menu_id=?',(mid,))
   else: mid=c.execute('INSERT INTO menu(name,category,description,price,veg,emoji) VALUES(?,?,?,?,?,?)',(name,cat,desc,price,veg,emoji)).lastrowid
-  c.executemany('INSERT INTO recipes VALUES(?,?,?)',[(mid,i,q) for i,q in ing.items()]); return {'ok':True}
+  c.executemany('INSERT INTO recipes VALUES(?,?,?)',[(mid,i,q) for i,q in ing.items()]);
+  if 'active' in d: c.execute('UPDATE menu SET active=? WHERE id=?',(int(bool(d['active'])),mid))
+  return {'ok':True}
