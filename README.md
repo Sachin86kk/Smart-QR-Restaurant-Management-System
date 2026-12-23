@@ -47,3 +47,6 @@ Admin POS includes Daily report with date selection (IST), ticket and item histo
 
 ### V3.11 tabular PDF report
 Landscape A4, compact summary metrics, repeated table headers, alternate row shading, wrapped cells, order/sub-order references, item-level details, invoice ledger and payment transaction tables. Long rows continue across pages without truncation. Existing reporting calculations and API retained.
+
+### V3.12 configurable dining discounts
+Admin Discounts manages percentage or fixed-amount offers, minimum subtotal, optional cap and activation. Guests select a single available offer before final billing; staff can select or remove it from POS. Terms are snapshotted on selection, existing selections honored after edits/deactivation. Eligibility and discount amount computed server-side on final noncancelled invoice subtotal, before configured tax. No stacking or retroactive changes to generated invoices. Daily report/PDF include discount amounts and name. Loyalty uses net subtotal. No default offers seeded.
