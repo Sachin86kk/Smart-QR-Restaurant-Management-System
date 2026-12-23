@@ -1,0 +1,21 @@
+package com.tableflow;
+import com.fasterxml.jackson.databind.JsonNode;
+import java.util.*;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import static com.tableflow.SessionSecurity.*;
+import static com.tableflow.V3Service.*;
+@Service @Transactional
+public class DiscountService {
+ private final RestaurantRepository db; private final SessionSecurity sec;
+ DiscountService(RestaurantRepository db,SessionSecurity sec){this.db=db;this.sec=sec;}
+ static List<Map<String,Object>> offers(RestaurantRepository db,boolean all){return db.rows("SELECT id,name,kind,value,min_subtotal,max_discount,active FROM discount_offers "+(all?"":"WHERE active=TRUE ")+"ORDER BY id DESC");}
+ static Map<String,Object> selection(RestaurantRepository db,String guest){var r=db.one("SELECT offer_id,name,kind,value,min_subtotal,max_discount FROM dining_discounts WHERE guest=?",guest);return r==null?Map.of():r;}
+ static long amount(Map<String,Object> offer,long subtotal){if(offer.isEmpty()||subtotal<=0||subtotal<n(offer,"min_subtotal"))return 0;long a=s(offer,"kind").equals("PERCENT")?BigDecimal.valueOf(subtotal).multiply(BigDecimal.valueOf(n(offer,"value"))).divide(BigDecimal.valueOf(10000),0,RoundingMode.HALF_UP).longValueExact():n(offer,"value");long cap=n(offer,"max_discount");return Math.min(subtotal,cap>0?Math.min(a,cap):a);}
+ public Map<String,Object> save(String auth,long id,JsonNode d){db.lockWrites();sec.staff(auth,"admin");String name=txt(d,"name",100),kind=txt(d,"kind",10);if(!List.of("PERCENT","FIXED").contains(kind))throw fail(400,"Invalid discount type");long value=num(d,"value",1,kind.equals("PERCENT")?10000:100000000),min=num(d,"min_subtotal",0,100000000),cap=num(d,"max_discount",0,100000000);if(!d.path("active").isBoolean())throw fail(400,"Invalid active flag");boolean active=d.path("active").asBoolean();if(db.one("SELECT id FROM discount_offers WHERE lower(name)=lower(?) AND id<>?",name,id)!=null)throw fail(409,"Discount name already exists");if(id==0)id=db.id("INSERT INTO discount_offers(name,kind,value,min_subtotal,max_discount,active,updated) VALUES(?,?,?,?,?,?,?)",name,kind,value,min,cap,active,now());else{if(db.one("SELECT id FROM discount_offers WHERE id=?",id)==null)throw fail(404,"Discount not found");db.exec("UPDATE discount_offers SET name=?,kind=?,value=?,min_subtotal=?,max_discount=?,active=?,updated=? WHERE id=?",name,kind,value,min,cap,active,now(),id);}return Map.of("id",id);}
+ public Map<String,Object> selectGuest(String guest,JsonNode d){db.lockWrites();var g=sec.guest(guest);return choose(guest,n(g,"table_id"),d);}
+ public Map<String,Object> selectStaff(String auth,long table,JsonNode d){db.lockWrites();sec.staff(auth,"admin","waiter");var lock=sec.owner(table);if(lock==null)throw fail(409,"Table not booked");String guest=s(lock,"guest_token");long root=num(d,"root_order_id",1,Long.MAX_VALUE);var first=db.one("SELECT min(id) AS id FROM orders WHERE table_id=? AND guest=?",table,guest);if(first==null||first.get("id")==null||n(first,"id")!=root)throw fail(409,"Table session changed; refresh");return choose(guest,table,d);}
+ private Map<String,Object> choose(String guest,long table,JsonNode d){if(db.one("SELECT id FROM invoices WHERE table_id=? AND guest=?",table,guest)!=null)throw fail(409,"Bill already generated; discount locked");long id=num(d,"offer_id",0,Long.MAX_VALUE);if(id==0){db.exec("DELETE FROM dining_discounts WHERE guest=?",guest);return Map.of("selection",Map.of());}var current=selection(db,guest);if(!current.isEmpty()&&n(current,"offer_id")==id)return Map.of("selection",current);var offer=db.one("SELECT * FROM discount_offers WHERE id=? AND active=TRUE",id);if(offer==null)throw fail(409,"Offer no longer available");db.exec("INSERT INTO dining_discounts(guest,offer_id,name,kind,value,min_subtotal,max_discount,selected_at) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(guest) DO UPDATE SET offer_id=EXCLUDED.offer_id,name=EXCLUDED.name,kind=EXCLUDED.kind,value=EXCLUDED.value,min_subtotal=EXCLUDED.min_subtotal,max_discount=EXCLUDED.max_discount,selected_at=EXCLUDED.selected_at",guest,id,offer.get("name"),offer.get("kind"),offer.get("value"),offer.get("min_subtotal"),offer.get("max_discount"),now());return Map.of("selection",selection(db,guest));}
+}

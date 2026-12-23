@@ -39,7 +39,7 @@ final class DailyReportPdf {
     List.of("Main orders",str(s.get("main_orders")),"Sub-orders",str(s.get("suborders"))),
     List.of("Total tickets",str(s.get("orders")),"Cancelled tickets",str(s.get("cancelled"))),
     List.of("Cancelled order value",money(s.get("cancelled_value")),"Currently unbilled value",money(s.get("unbilled_value"))),
-    List.of("Tax on new invoices",money(s.get("tax")),"Payment transactions",str(s.get("payment_count")))),null);
+    List.of("Tax on new invoices",money(s.get("tax")),"Payment transactions",str(s.get("payment_count"))),List.of("Discounts on new invoices",money(s.get("discounts")),"","")),null);
    w.section("02   Payment breakdown");
    w.table("Payment breakdown",List.of(c("Cash",.25f),c("UPI",.25f),c("Card",.25f),num("Total received",.25f)),List.of(List.of(money(s.get("cash")),money(s.get("upi")),money(s.get("card")),money(s.get("collected")))),null);
    w.space(6);w.line("Basis: ticket creation date; order states reflect current records. Payments are selected by receipt date, including older invoices. Outstanding uses balances at the selected day-end.",9,false,MUTED);
@@ -63,8 +63,8 @@ final class DailyReportPdf {
    w.section("06   Invoice and outstanding ledger");
    w.line("New invoices, invoices paid on the date, and all invoices with unpaid balance at the selected day-end. Amounts in INR.",9,false,MUTED);
    var invoiceRows=new ArrayList<List<String>>();
-   for(var i:rows(r,"invoices"))invoiceRows.add(List.of(id(i.get("id")),val(i,"table_label")+"\n"+val(i,"branch"),time(i.get("created")),money(i.get("subtotal")),money(i.get("tax")),money(i.get("total")),money(i.get("paid")),money(i.get("received_today")),money(i.get("balance"))));
-   w.table("Invoice and outstanding ledger",List.of(c("Invoice",.075f),c("Table / branch",.15f),c("Generated (IST)",.13f),num("Subtotal",.11f),num("Tax",.075f),num("Total",.115f),num("Paid by day-end",.115f),num("Received on date",.12f),num("Due",.11f)),invoiceRows,List.of("","","","","","","","Outstanding",money(s.get("outstanding"))));
+   for(var i:rows(r,"invoices"))invoiceRows.add(List.of(id(i.get("id")),val(i,"table_label")+"\n"+val(i,"branch"),time(i.get("created")),money(i.get("subtotal")),money(i.get("discount_amount"))+(val(i,"discount_name").isBlank()?"":"\n"+val(i,"discount_name")),money(i.get("tax")),money(i.get("total")),money(i.get("paid")),money(i.get("received_today")),money(i.get("balance"))));
+   w.table("Invoice and outstanding ledger",List.of(c("Invoice",.07f),c("Table / branch",.12f),c("Generated (IST)",.11f),num("Subtotal",.10f),num("Discount",.12f),num("Tax",.07f),num("Total",.10f),num("Paid by day-end",.10f),num("Received on date",.11f),num("Due",.10f)),invoiceRows,List.of("","","","","","","","","Outstanding",money(s.get("outstanding"))));
    w.section("07   Payment transaction history");
    var paymentRows=new ArrayList<List<String>>();for(var p:rows(r,"payments"))paymentRows.add(List.of(id(p.get("id")),id(p.get("invoice_id")),val(p,"table_label")+"\n"+val(p,"branch"),time(p.get("created")),val(p,"method"),val(p,"reference").isBlank()?"-":val(p,"reference"),money(p.get("amount"))));
    w.table("Payment transaction history",List.of(c("Payment ID",.105f),c("Invoice ID",.105f),c("Table / branch",.17f),c("Time (IST)",.14f),c("Method",.10f),c("Reference",.25f),num("Amount (INR)",.13f)),paymentRows,List.of("Total","","","","","Actual receipts",money(s.get("collected"))));
