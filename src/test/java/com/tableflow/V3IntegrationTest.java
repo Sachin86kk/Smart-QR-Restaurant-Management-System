@@ -15,18 +15,18 @@ class V3IntegrationTest {
  @Autowired RestaurantRepository db;
  JsonNode j(String s)throws Exception{return json.readTree(s);}
  String login(String r)throws Exception{return "Bearer "+old.login(j("{\"role\":\""+r+"\",\"password\":\"test-"+r+"-password\"}")).get("token");}
- @Test void activateTrackBillSplitAndReward()throws Exception{
+ @Test void qrTrackBillSplitAndReward()throws Exception{
  String a=login("admin"),k=login("kitchen"),w=login("waiter");
  var tables=(List<Map<String,Object>>)old.staff(a).get("tables");var t=tables.get(1);
  long tid=((Number)t.get("id")).longValue();String qr=(String)t.get("token");
- String stale=(String)old.join(qr,"").get("guest");var act=v3.activate(w,tid);
- assertEquals(428,assertThrows(ApiException.class,()->old.join(qr,"")).status);
- assertEquals(401,assertThrows(ApiException.class,()->old.customer(stale)).status);
- assertEquals(403,assertThrows(ApiException.class,()->v3.join(qr,j("{\"code\":\"invalid\"}"))).status);
- String g=(String)v3.join(qr,j("{\"code\":\""+act.get("code")+"\"}")).get("guest");
- assertEquals(423,assertThrows(ApiException.class,()->old.join(qr,"")).status);
+ assertEquals(410,assertThrows(ApiException.class,()->v3.activate(w,tid)).status);
+ String g=(String)old.join(qr,"").get("guest");
+ String second=(String)old.join(qr,"").get("guest");
+ assertNotEquals(g,second);
  var menu=(List<Map<String,Object>>)old.customer(g).get("menu");long mid=((Number)menu.getFirst().get("id")).longValue();
  long oid=((Number)old.order(g,j("{\"request_id\":\"v3-order\",\"items\":[{\"id\":"+mid+",\"qty\":1}]}")).get("id")).longValue();
+ assertEquals(423,assertThrows(ApiException.class,()->old.join(qr,"")).status);
+ assertEquals(423,assertThrows(ApiException.class,()->old.customer(second)).status);
  long item=((Number)db.one("SELECT id FROM order_items WHERE order_id=?",oid).get("id")).longValue();
  v3.itemStatus(k,item,j("{\"status\":\"Preparing\"}"));v3.itemStatus(k,item,j("{\"status\":\"Ready\"}"));
  old.orderStatus(w,oid,j("{\"status\":\"Served\"}"));
@@ -39,6 +39,6 @@ class V3IntegrationTest {
  assertNotNull(v3.loyalty(g,j("{}")).get("code"));
  assertEquals(409,assertThrows(ApiException.class,()->v3.loyalty(g,j("{}"))).status);
  old.release(a,tid);
- assertEquals(428,assertThrows(ApiException.class,()->old.join(qr,"")).status);
+ assertNotEquals(g,old.join(qr,"").get("guest"));
  }
 }
