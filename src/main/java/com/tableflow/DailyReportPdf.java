@@ -14,7 +14,7 @@ final class DailyReportPdf {
  private static final int INK=0x263342,MUTED=0x607182,NAVY=0x23394E,TEAL=0x167565,ORANGE=0xB5572B,LINE=0xDCE3E9,PALE=0xF3F6F8,WHITE=0xFFFFFF;
  private static final DateTimeFormatter TIME=DateTimeFormatter.ofPattern("dd MMM HH:mm").withLocale(Locale.ENGLISH).withZone(ZoneId.of("Asia/Kolkata"));
  static String time(Object value){return value instanceof Number n?TIME.format(Instant.ofEpochSecond(n.longValue())):"-";}
- static String money(Object value){return String.format(Locale.US,"%,.2f",value instanceof Number n?n.longValue()/100.0:0);}
+ static String money(Object value){double amount=value instanceof Number n?n.longValue()/100.0:0.0;return String.format(Locale.US,"%,.2f",amount);}
  static String val(Map<String,Object> r,String key){return Objects.toString(r.get(key),"");}
  static String id(Object v){return v==null?"-":"#"+v;}
  static String str(Object v){return Objects.toString(v,"-");}
