@@ -30,3 +30,6 @@ All orders cancelled in a session automatically clear its table lock and pending
 
 ### V3.6 occupied-table release and POS override
 Available tables hide Release Table. Admin release requires served orders and generated invoice. POS can explicitly override with a reason and confirmation for the current session; confirmed noncancelled items are invoiced, pending unpriced drafts cancelled, remaining tickets tagged Released table / Pickup, and the lock freed. Active pickup tickets do not block new dining sessions. Invoiced tickets cannot be cancelled under the original cancellation policy. Outstanding balances remain unpaid until actually collected. No timer.
+
+### V3.7 integrated POS and daily receipts
+Admin and waiter sidebar open POS inside their existing workspace, including bill history and More settings. Standalone /v3.html remains supported. Admin table invoice opens shared collect-payment dialog, supports split payments and refreshes after each receipt. Orders shows actual recorded receipts by payment timestamp in Asia/Kolkata, including older invoices paid today; unpaid invoice totals excluded. No payment gateway is implied.
