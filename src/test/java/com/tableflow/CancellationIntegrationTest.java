@@ -8,7 +8,7 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest
 class CancellationIntegrationTest {
- @Autowired DailyReportService reports; @Autowired RestaurantService svc; @Autowired V3Service pos; @Autowired RestaurantRepository db; @Autowired ObjectMapper json;
+ @Autowired DiscountService discounts; @Autowired DailyReportService reports; @Autowired RestaurantService svc; @Autowired V3Service pos; @Autowired RestaurantRepository db; @Autowired ObjectMapper json;
  JsonNode j(String s)throws Exception{return json.readTree(s);}
  String login(String role)throws Exception{return "Bearer "+svc.login(j("{\"role\":\""+role+"\",\"password\":\"test-"+role+"-password\"}")).get("token");}
  long n(Map<String,Object> r,String k){return ((Number)r.get(k)).longValue();}
@@ -126,6 +126,38 @@ class CancellationIntegrationTest {
   assertTrue(body.contains("Invoice and outstanding ledger"));
   assertTrue(body.contains("daily-test-reference-987"));
  }
+ // Configurable offer and additional percentage on the remaining pre-tax subtotal.
+ var offerBody=j("{\"name\":\"Test ten percent\",\"kind\":\"PERCENT\",\"value\":1000,\"min_subtotal\":0,\"max_discount\":0,\"active\":true}");
+ assertEquals(403,assertThrows(ApiException.class,()->discounts.save(w,0,offerBody)).status);
+ long offer=n(discounts.save(a,0,offerBody),"id");
+ String g9=(String)svc.join(qr,"").get("guest");
+ discounts.selectGuest(g9,j("{\"offer_id\":"+offer+"}"));
+ long ten=order(g9,mid,"discount-test");
+ var selected=(Map<String,Object>)svc.customer(g9).get("discount_selection");assertEquals(offer,n(selected,"offer_id"));
+ // Editing or disabling an offer must not change a customer's selected terms.
+ discounts.save(a,offer,j("{\"name\":\"Test ten percent\",\"kind\":\"PERCENT\",\"value\":2000,\"min_subtotal\":0,\"max_discount\":0,\"active\":false}"));
+ assertEquals(1000,n((Map<String,Object>)svc.customer(g9).get("discount_selection"),"value"));
+ assertEquals(409,assertThrows(ApiException.class,()->pos.invoicePreview(a,tid)).status);
+ svc.orderStatus(k,ten,j("{\"status\":\"Preparing\"}"));svc.orderStatus(k,ten,j("{\"status\":\"Ready\"}"));svc.orderStatus(w,ten,j("{\"status\":\"Served\"}"));
+ var quote=pos.invoicePreview(a,tid);long sub=n(quote,"subtotal"),saved=n(quote,"offer_discount");
+ assertEquals(Math.round(sub/10.0),saved);
+ var req=json.createObjectNode();req.put("extra_discount_bps",500);req.put("root_order_id",n(quote,"root_order_id"));req.put("subtotal",sub);req.put("offer_discount",saved);req.put("offer_id",offer);req.put("tax_bps",n(quote,"tax_bps"));req.set("order_ids",json.valueToTree(quote.get("order_ids")));
+ req.put("extra_discount_bps",10000);assertEquals(400,assertThrows(ApiException.class,()->pos.invoiceWithDiscount(a,tid,req)).status);
+ req.put("extra_discount_bps",500);req.put("subtotal",sub+1);assertEquals(409,assertThrows(ApiException.class,()->pos.invoiceWithDiscount(a,tid,req)).status);req.put("subtotal",sub);
+ long discountedBill=n(pos.invoiceWithDiscount(a,tid,req),"id");var finalBill=pos.bill(a,discountedBill);long extra=Math.round((sub-saved)*.05);
+ assertEquals(extra,n(finalBill,"extra_discount_amount"));assertEquals(saved+extra,n(finalBill,"discount_amount"));assertEquals(500,n(finalBill,"extra_discount_bps"));assertEquals(sub-saved-extra+n(finalBill,"tax"),n(finalBill,"total"));
+ assertEquals("admin",finalBill.get("extra_discount_by"));
+ assertEquals(discountedBill,n(pos.invoiceWithDiscount(a,tid,req),"id"));
+ assertEquals(409,assertThrows(ApiException.class,()->discounts.selectGuest(g9,j("{\"offer_id\":0}"))).status);
+ assertEquals(saved+extra,n(pos.guestBill(g9),"discount_amount"));
+ assertTrue(n((Map<String,Object>)reports.report(a,"").get("summary"),"discounts")>=saved+extra);
+ svc.releaseSettled(a,tid);
+ assertNull(db.one("SELECT guest FROM dining_discounts WHERE guest=?",g9));
+ String g10=(String)svc.join(qr,"").get("guest");assertEquals(409,assertThrows(ApiException.class,()->discounts.selectGuest(g10,j("{\"offer_id\":"+offer+"}"))).status);
+ assertTrue(((Map<?,?>)svc.customer(g10).get("discount_selection")).isEmpty());
+ assertEquals(0,DiscountService.amount(Map.of("kind","FIXED","value",5000,"min_subtotal",10000,"max_discount",0),9999));
+ assertEquals(2000,DiscountService.amount(Map.of("kind","FIXED","value",5000,"min_subtotal",0,"max_discount",2000),10000));
+
 
 
 
