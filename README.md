@@ -55,3 +55,6 @@ Generate Bill in both admin and POS opens a single inline invoice preview with s
 
 ### V3.13 settlement and vouchers
 Full recorded payment auto-releases the same dining session atomically; partial payments do not. Zero-balance invoices release immediately. Old receipt is readable with the original guest token for 30 days after closure (legacy invoice date fallback); ordering access is revoked. Customer receives final breakdown and payment history. Optional unique case-insensitive voucher codes on offers are hidden from public lists, redeemed by code, and replace rather than stack with public offers; manual staff discount remains separate. Vouchers are reusable across dining sessions unless disabled, not single-use coupons.
+
+### V3.14 checkout payment breakup
+Review cart displays previous non-cancelled orders separately from new cart subtotal, session-wide selected offer or voucher savings, net subtotal, configured tax estimate and estimated final payable. Updates on quantity and offer changes, and refreshes quote on polling without replacing item instructions. No actual charge at checkout; unpriced extras excluded and staff discounts applied at final billing. Customer response exposes configured tax basis points. No database schema changes.
