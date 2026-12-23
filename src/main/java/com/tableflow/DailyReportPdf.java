@@ -42,10 +42,11 @@ final class DailyReportPdf {
     List.of("Tax on new invoices",money(s.get("tax")),"Payment transactions",str(s.get("payment_count")))),null);
    w.section("02   Payment breakdown");
    w.table("Payment breakdown",List.of(c("Cash",.25f),c("UPI",.25f),c("Card",.25f),num("Total received",.25f)),List.of(List.of(money(s.get("cash")),money(s.get("upi")),money(s.get("card")),money(s.get("collected")))),null);
+   w.space(6);w.line("Basis: ticket creation date; order states reflect current records. Payments are selected by receipt date, including older invoices. Outstanding uses balances at the selected day-end.",9,false,MUTED);
+   w.newPage();
    var statuses=map(s,"statuses");
    if(!statuses.isEmpty()){w.section("03   Order status counts");w.table("Order status counts",List.of(c("Received",.2f),c("Preparing",.2f),c("Ready",.2f),c("Served",.2f),c("Cancelled",.2f)),List.of(List.of(str(statuses.get("Received")),str(statuses.get("Preparing")),str(statuses.get("Ready")),str(statuses.get("Served")),str(statuses.get("Cancelled")))),null);}
-   w.space(6);w.line("Basis: ticket creation date; order states reflect current records. Payments are selected by receipt date, including older invoices. Outstanding uses balances at the selected day-end.",9,false,MUTED);
-   w.newPage();w.section("04   Order history");
+   w.section("04   Order history");
    w.line("Every ticket placed on the selected date, including cancelled orders and sub-orders. Order values exclude tax.",9,false,MUTED);
    var orderRows=new ArrayList<List<String>>();var itemRows=new ArrayList<List<String>>();
    for(var o:rows(r,"orders")){
