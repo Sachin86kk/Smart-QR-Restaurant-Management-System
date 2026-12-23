@@ -155,6 +155,28 @@ class CancellationIntegrationTest {
  assertNull(db.one("SELECT guest FROM dining_discounts WHERE guest=?",g9));
  String g10=(String)svc.join(qr,"").get("guest");assertEquals(409,assertThrows(ApiException.class,()->discounts.selectGuest(g10,j("{\"offer_id\":"+offer+"}"))).status);
  assertTrue(((Map<?,?>)svc.customer(g10).get("discount_selection")).isEmpty());
+ long voucher=n(discounts.save(a,0,j("{\"name\":\"Private voucher\",\"kind\":\"PERCENT\",\"value\":1000,\"min_subtotal\":0,\"max_discount\":0,\"active\":true,\"voucher_code\":\"Welcome10\"}")),"id");
+ assertFalse(((List<Map<String,Object>>)svc.customer(g10).get("discounts")).stream().anyMatch(o->n(o,"id")==voucher));
+ assertEquals(409,assertThrows(ApiException.class,()->discounts.selectGuest(g10,j("{\"offer_id\":"+voucher+"}"))).status);
+ assertEquals(409,assertThrows(ApiException.class,()->discounts.selectGuest(g10,j("{\"voucher_code\":\"WRONG\"}"))).status);
+ discounts.selectGuest(g10,j("{\"voucher_code\":\"welcome10\"}"));
+ assertEquals("WELCOME10",((Map<?,?>)svc.customer(g10).get("discount_selection")).get("voucher_code"));
+ long ticket=order(g10,mid,"voucher-paid-session");
+ svc.orderStatus(k,ticket,j("{\"status\":\"Preparing\"}"));svc.orderStatus(k,ticket,j("{\"status\":\"Ready\"}"));svc.orderStatus(w,ticket,j("{\"status\":\"Served\"}"));
+ long voucherBill=n(pos.invoice(a,tid),"id");var vb=pos.bill(a,voucherBill);assertEquals("WELCOME10",vb.get("voucher_code"));assertEquals(Math.round(n(vb,"subtotal")*.1),n(vb,"discount_amount"));
+ long totalDue=n(vb,"total"),partial=totalDue/2;
+ assertEquals(false,pos.pay(w,voucherBill,j("{\"method\":\"CASH\",\"amount\":"+partial+",\"request_id\":\"voucher-partial\"}")).get("table_released"));
+ assertNotNull(db.one("SELECT table_id FROM table_locks WHERE table_id=?",tid));
+ var finalPayment=j("{\"method\":\"CASH\",\"amount\":"+(totalDue-partial)+",\"request_id\":\"voucher-final\"}");
+ assertEquals(true,pos.pay(w,voucherBill,finalPayment).get("table_released"));
+ assertNull(db.one("SELECT table_id FROM table_locks WHERE table_id=?",tid));
+ var completed=svc.customer(g10);assertEquals(true,completed.get("session_completed"));assertEquals(totalDue,n((Map<String,Object>)completed.get("receipt"),"paid"));assertEquals(2,((List<?>)pos.guestBill(g10).get("payments")).size());
+ assertEquals(401,assertThrows(ApiException.class,()->order(g10,mid,"closed-guest-order")).status);
+ String g11=(String)svc.join(qr,"").get("guest");long newTicket=order(g11,mid,"new-guest-after-payment");
+ assertEquals(false,pos.pay(w,voucherBill,finalPayment).get("table_released"));assertEquals(g11,db.one("SELECT guest_token FROM table_locks WHERE table_id=?",tid).get("guest_token"));
+ assertEquals(voucherBill,n(pos.guestBill(g10),"id"));assertEquals(404,assertThrows(ApiException.class,()->pos.guestBill(g11)).status);
+ svc.customerCancel(g11,newTicket,j("{}"));
+
  assertEquals(0,DiscountService.amount(Map.of("kind","FIXED","value",5000,"min_subtotal",10000,"max_discount",0),9999));
  assertEquals(2000,DiscountService.amount(Map.of("kind","FIXED","value",5000,"min_subtotal",0,"max_discount",2000),10000));
 

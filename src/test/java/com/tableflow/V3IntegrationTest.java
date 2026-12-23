@@ -38,7 +38,7 @@ class V3IntegrationTest {
  assertEquals(total,((Number)v3.guestBill(g).get("paid")).longValue());
  assertNotNull(v3.loyalty(g,j("{}")).get("code"));
  assertEquals(409,assertThrows(ApiException.class,()->v3.loyalty(g,j("{}"))).status);
- old.release(a,tid);
+ assertNull(db.one("SELECT table_id FROM table_locks WHERE table_id=?",tid));
  assertNotEquals(g,old.join(qr,"").get("guest"));
  }
 }

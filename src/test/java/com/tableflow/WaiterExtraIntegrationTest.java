@@ -36,6 +36,6 @@ class WaiterExtraIntegrationTest {
  long bill=id(pos.invoice(a,tid));var invoice=pos.bill(a,bill);assertEquals(2*price+15000,amount(invoice,"subtotal"));
  assertEquals(3,((List<?>)invoice.get("items")).size());assertEquals(409,assertThrows(ApiException.class,()->extras.add(w,root,j("{\"request_id\":\"late\",\"name\":\"Late item\",\"qty\":1}"))).status);
  pos.pay(w,bill,j("{\"method\":\"CASH\",\"amount\":"+amount(invoice,"total")+",\"request_id\":\"extras-test-paid\"}"));
- orders.release(a,tid);String next=(String)orders.join(qr,"").get("guest");assertNotEquals(g,next);assertEquals(409,assertThrows(ApiException.class,()->extras.add(w,root,pending)).status);
+ assertNull(db.one("SELECT table_id FROM table_locks WHERE table_id=?",tid));String next=(String)orders.join(qr,"").get("guest");assertNotEquals(g,next);assertEquals(409,assertThrows(ApiException.class,()->extras.add(w,root,pending)).status);
  }
 }
