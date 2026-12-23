@@ -44,3 +44,6 @@ Three adjacent lanes (Upcoming, Preparing, Ready) with medium-sized tickets, per
 
 ### V3.10 daily POS report and PDF export
 Admin POS includes Daily report with date selection (IST), ticket and item history, main/sub-order IDs, cancellation details, invoices, historical outstanding balances, actual receipt transactions and method breakdown. All records for the selected day are included without the Bill History 100-row limit. Invoices generated/paid that day and all outstanding at cutoff are listed. Server-generated paginated PDFBox PDF downloads via authenticated endpoint; reports are admin-only. Order states reflect current records, not an immutable day-end status snapshot. PDF uses INR and standard Latin fonts; unsupported characters are replaced, while UI retains original text.
+
+### V3.11 tabular PDF report
+Landscape A4, compact summary metrics, repeated table headers, alternate row shading, wrapped cells, order/sub-order references, item-level details, invoice ledger and payment transaction tables. Long rows continue across pages without truncation. Existing reporting calculations and API retained.
