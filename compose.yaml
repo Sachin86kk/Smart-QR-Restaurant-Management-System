@@ -1,0 +1,13 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: tableflow
+      POSTGRES_USER: tableflow
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - tableflow_pg:/var/lib/postgresql/data
+volumes:
+  tableflow_pg:

@@ -1,9 +1,13 @@
-FROM python:3.12-slim
+FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /app
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-COPY . .
-RUN python test_table_lock.py
-ENV DB_PATH=/data/restaurant.db
-EXPOSE 8000
-CMD ["sh","-c","uvicorn app:app --host 0.0.0.0 --port ${PORT:-8000}"]
+COPY pom.xml .
+RUN mvn -B dependency:go-offline
+COPY src src
+RUN mvn -B -DskipTests package
+FROM eclipse-temurin:21-jre
+WORKDIR /app
+RUN groupadd --system tableflow && useradd --system --gid tableflow tableflow
+COPY --from=build /app/target/tableflow-2.0.0.jar app.jar
+USER tableflow
+EXPOSE 8080
+ENTRYPOINT ["java","-XX:MaxRAMPercentage=65.0","-jar","app.jar"]

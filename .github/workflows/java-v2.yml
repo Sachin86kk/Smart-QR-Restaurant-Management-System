@@ -1,0 +1,34 @@
+name: Java V2 integration
+on:
+  push:
+    branches: [java-v2]
+  pull_request:
+    branches: [java-v2]
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: tableflow
+          POSTGRES_USER: tableflow
+          POSTGRES_PASSWORD: test-db-password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      JDBC_DATABASE_URL: jdbc:postgresql://localhost:5432/tableflow
+      DB_USER: tableflow
+      DB_PASSWORD: test-db-password
+      ADMIN_PASSWORD: test-admin-password
+      KITCHEN_PASSWORD: test-kitchen-password
+      WAITER_PASSWORD: test-waiter-password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - run: mvn -B verify
