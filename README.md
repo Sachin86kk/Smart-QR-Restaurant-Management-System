@@ -41,3 +41,6 @@ Admin Orders also supports combined date and grouped status filters (All, Receiv
 
 ### V3.9 compact kitchen queue
 Three adjacent lanes (Upcoming, Preparing, Ready) with medium-sized tickets, per-lane counts, FIFO upcoming highlight, per-dish preparation controls, timers, notes, pickup labels and pre-preparation cancellation. Ready tickets remain visible until waiter serves. Narrow screens scroll horizontally; full-screen layout stays compact. No backend or database changes.
+
+### V3.10 daily POS report and PDF export
+Admin POS includes Daily report with date selection (IST), ticket and item history, main/sub-order IDs, cancellation details, invoices, historical outstanding balances, actual receipt transactions and method breakdown. All records for the selected day are included without the Bill History 100-row limit. Invoices generated/paid that day and all outstanding at cutoff are listed. Server-generated paginated PDFBox PDF downloads via authenticated endpoint; reports are admin-only. Order states reflect current records, not an immutable day-end status snapshot. PDF uses INR and standard Latin fonts; unsupported characters are replaced, while UI retains original text.
