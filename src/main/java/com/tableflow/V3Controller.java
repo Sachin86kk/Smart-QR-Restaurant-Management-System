@@ -19,7 +19,8 @@ public class V3Controller {
  @PostMapping("/staff") Object staff(@RequestHeader(value="Authorization",defaultValue="") String a,@RequestBody JsonNode d){return s.staffAccount(a,d);}
  @PostMapping("/staff/{id}/disable") Object disable(@RequestHeader(value="Authorization",defaultValue="") String a,@PathVariable long id){return s.staffDisable(a,id);}
  @PostMapping("/settings") Object settings(@RequestHeader(value="Authorization",defaultValue="") String a,@RequestBody JsonNode d){return s.settings(a,d);}
- @PostMapping("/tables/{id}/invoice") Object invoice(@RequestHeader(value="Authorization",defaultValue="") String a,@PathVariable long id){return s.invoice(a,id);}
+ @GetMapping("/tables/{id}/invoice-preview") Object preview(@RequestHeader(value="Authorization",defaultValue="") String a,@PathVariable long id){return s.invoicePreview(a,id);}
+ @PostMapping("/tables/{id}/invoice") Object invoice(@RequestHeader(value="Authorization",defaultValue="") String a,@PathVariable long id,@RequestBody(required=false) JsonNode d){return s.invoiceWithDiscount(a,id,d);}
  @PostMapping("/tables/{id}/pos-release") Object posRelease(@RequestHeader(value="Authorization",defaultValue="") String a,@PathVariable long id,@RequestBody(required=false) JsonNode d){return d==null?s.posRelease(a,id):s.posReleaseOverride(a,id,d);}
  @GetMapping("/invoices/{id}") Object bill(@RequestHeader(value="Authorization",defaultValue="") String a,@PathVariable long id){return s.bill(a,id);}
  @PostMapping("/invoices/{id}/payments") Object pay(@RequestHeader(value="Authorization",defaultValue="") String a,@PathVariable long id,@RequestBody JsonNode d){return s.pay(a,id,d);}
