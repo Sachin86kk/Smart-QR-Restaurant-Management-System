@@ -60,5 +60,22 @@ class CancellationIntegrationTest {
  long newBill=n(pos.posRelease(w,tid),"invoice_id");assertEquals(0,n(pos.bill(a,newBill),"paid"));
  assertNull(db.one("SELECT table_id FROM table_locks WHERE table_id=?",tid));
  assertEquals(true,pos.posRelease(w,tid).get("already_available"));
+ String g7=(String)svc.join(qr,"").get("guest");long eight=order(g7,mid,"pickup-override");
+ svc.orderStatus(k,eight,j("{\"status\":\"Preparing\"}"));
+ assertEquals(409,assertThrows(ApiException.class,()->svc.releaseSettled(a,tid)).status);
+ assertEquals(403,assertThrows(ApiException.class,()->pos.posReleaseOverride(k,tid,j("{\"force\":true,\"reason\":\"Takeaway\",\"root_order_id\":"+eight+"}"))).status);
+ long pickupBill=n(pos.posReleaseOverride(w,tid,j("{\"force\":true,\"reason\":\"Takeaway\",\"root_order_id\":"+eight+"}")),"invoice_id");
+ assertNull(db.one("SELECT table_id FROM table_locks WHERE table_id=?",tid));
+ assertEquals("Preparing",db.one("SELECT status FROM orders WHERE id=?",eight).get("status"));
+ assertNotNull(db.one("SELECT detached_at FROM orders WHERE id=?",eight).get("detached_at"));
+ assertEquals(n(menu.getFirst(),"price"),n(pos.bill(a,pickupBill),"subtotal"));
+ assertEquals(0,n(pos.bill(a,pickupBill),"paid"));
+ String g8=(String)svc.join(qr,"").get("guest");long nine=order(g8,mid,"new-table-guest");
+ assertEquals(409,assertThrows(ApiException.class,()->pos.posReleaseOverride(w,tid,j("{\"force\":true,\"reason\":\"Old request\",\"root_order_id\":"+eight+"}"))).status);
+ svc.orderStatus(k,nine,j("{\"status\":\"Preparing\"}"));svc.orderStatus(k,nine,j("{\"status\":\"Ready\"}"));svc.orderStatus(w,nine,j("{\"status\":\"Served\"}"));
+ long nextBill=n(pos.invoice(a,tid),"id");assertEquals(n(menu.getFirst(),"price"),n(pos.bill(a,nextBill),"subtotal"));
+ svc.releaseSettled(a,tid);
+ svc.orderStatus(k,eight,j("{\"status\":\"Ready\"}"));svc.orderStatus(w,eight,j("{\"status\":\"Served\"}"));
+
  }
 }
