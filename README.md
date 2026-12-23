@@ -50,3 +50,5 @@ Landscape A4, compact summary metrics, repeated table headers, alternate row sha
 
 ### V3.12 configurable dining discounts
 Admin Discounts manages percentage or fixed-amount offers, minimum subtotal, optional cap and activation. Guests select a single available offer before final billing; staff can select or remove it from POS. Terms are snapshotted on selection, existing selections honored after edits/deactivation. Eligibility and discount amount computed server-side on final noncancelled invoice subtotal, before configured tax. No stacking or retroactive changes to generated invoices. Daily report/PDF include discount amounts and name. Loyalty uses net subtotal. No default offers seeded.
+
+Generate Bill in both admin and POS opens a single inline invoice preview with selected offer, effective savings, optional checkbox-enabled additional 0.01–99.99% discount on the post-offer pre-tax subtotal, and live total. Admin and waiter billing roles can authorize it. Transactional server validates the quote and snapshots the discount amounts, rate and staff role. Existing invoices cannot be edited; emergency POS release retains configured offer only.
