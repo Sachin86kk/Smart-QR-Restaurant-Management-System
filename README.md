@@ -38,3 +38,6 @@ Admin and waiter sidebar open POS inside their existing workspace, including bil
 Admin Orders defaults to today (Asia/Kolkata), with date picker and previous/next day navigation. Orders are grouped by main order creation date, retaining all linked suborders even across midnight; receipts are counted independently by payment timestamp. /api/staff accepts optional date and returns order_day, preserving daily_payments for today. Kitchen queue and other admin views remain unchanged.
 
 Admin Orders also supports combined date and grouped status filters (All, Received, Preparing, Ready, Served, Cancelled), live counts and Reset. Daily receipts remain the full selected day's payment total regardless of status filter.
+
+### V3.9 compact kitchen queue
+Three adjacent lanes (Upcoming, Preparing, Ready) with medium-sized tickets, per-lane counts, FIFO upcoming highlight, per-dish preparation controls, timers, notes, pickup labels and pre-preparation cancellation. Ready tickets remain visible until waiter serves. Narrow screens scroll horizontally; full-screen layout stays compact. No backend or database changes.
