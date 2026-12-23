@@ -18,3 +18,6 @@ The operations link now opens a table-first POS, bill history and optional More 
 
 ### V3.2 waiter add-on orders
 Waiter queue lists active dining tables with Add item. Catalogue items use current server-side menu price and normal atomic recipe inventory deduction. Off-menu items can be priced immediately or saved as unpriced drafts, then confirmed later. Confirmation creates exactly one linked kitchen order in the same guest session. Pending drafts appear to staff and guest but are not billable; billing and release are blocked until they are priced or cancelled. Staff and guest display parent and sub-order IDs. Final invoice includes served extras and preserves existing payment rules. Off-menu ingredients/costs cannot be inferred and are not auto-deducted; custom costs remain unrecorded. Finalized invoices cannot be modified by waiter extras. No V1/V2 changes.
+
+### V3.3 grouped order table
+Order lists display one row per main order, a clickable count of placed sub-orders (or NA), and combined quantities and amounts excluding cancelled tickets. Opening details shows the original order plus all linked sub-orders with independent status controls. Pending-price drafts remain separate and are not counted as placed sub-orders. Kitchen preparation tickets and database/billing records are unchanged.
