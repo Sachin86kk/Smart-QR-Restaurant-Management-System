@@ -76,6 +76,26 @@ class CancellationIntegrationTest {
  long nextBill=n(pos.invoice(a,tid),"id");assertEquals(n(menu.getFirst(),"price"),n(pos.bill(a,nextBill),"subtotal"));
  svc.releaseSettled(a,tid);
  svc.orderStatus(k,eight,j("{\"status\":\"Ready\"}"));svc.orderStatus(w,eight,j("{\"status\":\"Served\"}"));
+ var before=(Map<String,Object>)svc.staff(a).get("daily_payments");
+ long yesterday=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).atStartOfDay(java.time.ZoneId.of("Asia/Kolkata")).toEpochSecond()-1;
+ db.exec("UPDATE invoices SET created=? WHERE id=?",yesterday,newBill);
+ long outstanding=n(pos.bill(a,newBill),"total");
+ long first=outstanding/2;
+ var cashBody=j("{\"method\":\"CASH\",\"amount\":"+first+",\"request_id\":\"daily-cash\"}");
+ pos.pay(w,newBill,cashBody);pos.pay(w,newBill,cashBody);
+ pos.pay(a,newBill,j("{\"method\":\"UPI\",\"amount\":"+(outstanding-first)+",\"reference\":\"daily-test-reference-987\",\"request_id\":\"daily-upi\"}"));
+ var after=(Map<String,Object>)svc.staff(a).get("daily_payments");
+ assertEquals(n(before,"total")+outstanding,n(after,"total"));
+ assertEquals(n(before,"cash")+first,n(after,"cash"));
+ assertEquals(n(before,"upi")+outstanding-first,n(after,"upi"));
+ assertEquals(n(before,"payment_count")+2,n(after,"payment_count"));
+ assertEquals("Asia/Kolkata",after.get("timezone"));
+ db.exec("UPDATE invoice_payments SET created=? WHERE invoice_id=? AND request_id=?",yesterday,newBill,"daily-cash");
+ var adjusted=(Map<String,Object>)svc.staff(a).get("daily_payments");
+ assertEquals(n(after,"total")-first,n(adjusted,"total"));
+ assertEquals(n(after,"cash")-first,n(adjusted,"cash"));
+ assertEquals(n(after,"payment_count")-1,n(adjusted,"payment_count"));
+
 
  }
 }
