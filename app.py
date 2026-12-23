@@ -22,6 +22,7 @@ def rows(c,sql,args=()): return [dict(x) for x in c.execute(sql,args)]
 def one(c,sql,args=()):
  r=c.execute(sql,args).fetchone(); return dict(r) if r else None
 def fail(msg,code=400): raise HTTPException(code,msg)
+TABLE_BOOKED = "This table is already booked by some other person. You can't order from this table. Please scan the available QR code to order."
 def now(): return int(time.time())
 def token(): return secrets.token_urlsafe(24)
 def hashpw(p,s): return hashlib.pbkdf2_hmac('sha256',p.encode(),s.encode(),180000).hex()
@@ -39,7 +40,15 @@ CREATE TABLE IF NOT EXISTS calls(id INTEGER PRIMARY KEY, table_id INTEGER REFERE
 CREATE TABLE IF NOT EXISTS users(role TEXT PRIMARY KEY, salt TEXT NOT NULL, password TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, role TEXT NOT NULL REFERENCES users(role), expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS guests(token TEXT PRIMARY KEY, table_id INTEGER REFERENCES tables(id), qr_token TEXT NOT NULL, expires INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT NOT NULL);''')
+CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS table_locks(table_id INTEGER PRIMARY KEY REFERENCES tables(id),guest_token TEXT NOT NULL,locked_at INTEGER NOT NULL);''')
+  c.execute('BEGIN IMMEDIATE')
+  if not one(c,"SELECT * FROM meta WHERE key='table_lock_v1'"):
+   c.execute("""INSERT OR IGNORE INTO table_locks(table_id,guest_token,locked_at)
+    SELECT o.table_id,o.guest,o.created FROM orders o
+    WHERE o.status IN ('Received','Preparing','Ready')
+    AND o.id=(SELECT MIN(x.id) FROM orders x WHERE x.table_id=o.table_id AND x.status IN ('Received','Preparing','Ready'))""")
+   c.execute("INSERT INTO meta VALUES('table_lock_v1','1')")
   if one(c,"SELECT * FROM meta WHERE key='seeded'"): return
   for role in ('admin','kitchen','waiter'):
    p=os.environ.get(role.upper()+'_PASSWORD') or secrets.token_urlsafe(12)
@@ -58,9 +67,18 @@ def staff(c,r,*roles):
  if not s: fail('Please sign in',401)
  if s['role'] not in roles: fail('Permission denied',403)
  return s['role']
+def table_owner(c,table_id):
+ return one(c,'SELECT guest_token,locked_at FROM table_locks WHERE table_id=?',(table_id,))
+def check_table_lock(c,table_id,guest_token):
+ lock=table_owner(c,table_id)
+ if lock and not hmac.compare_digest(lock['guest_token'],guest_token or ''): fail(TABLE_BOOKED,423)
+ return lock
 def guest(c,r):
- t=r.headers.get('x-guest',''); g=one(c,'SELECT g.*,t.label,t.active,t.token current_token FROM guests g JOIN tables t ON g.table_id=t.id WHERE g.token=? AND g.expires>?',(t,now()))
- if not g or not g['active'] or g['qr_token']!=g['current_token']: fail('Scan the table QR again',401)
+ t=r.headers.get('x-guest','')
+ g=one(c,'SELECT g.*,t.label,t.active,t.token current_token FROM guests g JOIN tables t ON g.table_id=t.id WHERE g.token=?',(t,))
+ if not g or not g['active'] or g['qr_token']!=g['current_token']: fail('Dining session ended or expired. Please scan the table QR again.',401)
+ lock=check_table_lock(c,g['table_id'],t)
+ if not lock and g['expires']<=now(): fail('Dining session expired. Please scan the table QR again.',401)
  return g
 def menu_list(c,all_items=False):
  result=rows(c,'SELECT * FROM menu'+('' if all_items else ' WHERE active=1')+' ORDER BY id')
@@ -109,8 +127,12 @@ def join(qr:str,r:Request):
  with db(True) as c:
   t=one(c,'SELECT * FROM tables WHERE token=? AND active=1',(qr,))
   if not t: fail('This table QR is inactive or invalid',404)
-  old=r.headers.get('x-guest',''); g=one(c,'SELECT * FROM guests WHERE token=? AND qr_token=? AND expires>?',(old,qr,now()))
-  if g: return {'guest':old,'table':t['label']}
+  old=r.headers.get('x-guest',''); lock=check_table_lock(c,t['id'],old)
+  g=one(c,'SELECT * FROM guests WHERE token=? AND qr_token=? AND table_id=?',(old,qr,t['id']))
+  if g and (lock or g['expires']>now()):
+   c.execute('UPDATE guests SET expires=? WHERE token=?',(now()+43200,old))
+   return {'guest':old,'table':t['label']}
+  if lock: fail(TABLE_BOOKED,423)
   k=token(); c.execute('INSERT INTO guests VALUES(?,?,?,?)',(k,t['id'],qr,now()+43200)); return {'guest':k,'table':t['label']}
 @app.get('/api/customer')
 def customer(r:Request):
@@ -134,6 +156,9 @@ async def place(r:Request):
   for iid,q in usage.items():
    i=one(c,'SELECT * FROM ingredients WHERE id=?',(iid,))
    if i['stock']+1e-8<q: fail(i['name']+' is out of stock for this quantity',409)
+  # Claim and order creation share a single SQLite write transaction.
+  c.execute('INSERT OR IGNORE INTO table_locks(table_id,guest_token,locked_at) VALUES(?,?,?)',(g['table_id'],g['token'],now()))
+  check_table_lock(c,g['table_id'],g['token'])
   oid=c.execute('INSERT INTO orders(table_id,table_label,guest,request_id,status,total,note,created,updated) VALUES(?,?,?,?,?,?,?,?,?)',(g['table_id'],g['label'],g['token'],rid,'Received',total,str(d.get('note',''))[:300],now(),now())).lastrowid
   c.executemany('INSERT INTO order_items(order_id,menu_id,name,qty,price,note) VALUES(?,?,?,?,?,?)',[(oid,*x) for x in selected])
   for iid,q in usage.items():
@@ -152,7 +177,7 @@ async def call(r:Request):
 def staff_data(r:Request):
  with db() as c:
   role=staff(c,r,'admin','kitchen','waiter'); result={'role':role,'orders':order_list(c),'calls':rows(c,'SELECT id,table_id,table_label,kind,status,created,updated FROM calls ORDER BY id')}
-  if role=='admin': result.update(tables=rows(c,'SELECT * FROM tables ORDER BY id'),ingredients=rows(c,'SELECT * FROM ingredients ORDER BY id'),menu=menu_list(c,True),stock_log=rows(c,'SELECT l.*,i.name,i.unit FROM stock_log l JOIN ingredients i ON i.id=l.ingredient_id ORDER BY l.id DESC LIMIT 100'))
+  if role=='admin': result.update(tables=rows(c,'SELECT t.*, CASE WHEN l.table_id IS NULL THEN 0 ELSE 1 END AS booked,l.locked_at FROM tables t LEFT JOIN table_locks l ON l.table_id=t.id ORDER BY t.id'),ingredients=rows(c,'SELECT * FROM ingredients ORDER BY id'),menu=menu_list(c,True),stock_log=rows(c,'SELECT l.*,i.name,i.unit FROM stock_log l JOIN ingredients i ON i.id=l.ingredient_id ORDER BY l.id DESC LIMIT 100'))
   return result
 @app.post('/api/orders/{oid}/status')
 async def status(oid:int,r:Request):
@@ -184,9 +209,21 @@ async def table_update(tid:int,r:Request):
   staff(c,r,'admin'); t=one(c,'SELECT * FROM tables WHERE id=?',(tid,))
   if not t: fail('Table not found',404)
   if d.get('rotate') or 'active' in d:
+   if table_owner(c,tid): fail('Release the dining session before changing this table or QR',409)
    if one(c,"SELECT id FROM orders WHERE table_id=? AND status IN ('Received','Preparing','Ready')",(tid,)): fail('Finish active orders before changing the QR',409)
   if d.get('rotate'): c.execute('UPDATE tables SET token=? WHERE id=?',(token(),tid))
   if 'active' in d: c.execute('UPDATE tables SET active=? WHERE id=?',(int(bool(d['active'])),tid))
+ return {'ok':True}
+@app.post('/api/tables/{tid}/release')
+def release_table(tid:int,r:Request):
+ with db(True) as c:
+  staff(c,r,'admin')
+  if not one(c,'SELECT id FROM tables WHERE id=?',(tid,)): fail('Table not found',404)
+  if not table_owner(c,tid): fail('Table is already available',409)
+  if one(c,"SELECT id FROM orders WHERE table_id=? AND status IN ('Received','Preparing','Ready')",(tid,)): fail('Finish or cancel all active orders before releasing this table',409)
+  if one(c,"SELECT id FROM calls WHERE table_id=? AND status!='Done'",(tid,)): fail('Complete all pending waiter requests before releasing this table',409)
+  c.execute('DELETE FROM guests WHERE table_id=?',(tid,))
+  c.execute('DELETE FROM table_locks WHERE table_id=?',(tid,))
  return {'ok':True}
 @app.get('/api/qr/{tid}')
 def qr_image(tid:int,r:Request):
