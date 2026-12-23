@@ -27,3 +27,6 @@ Customer can cancel their own Received tickets; kitchen and admin can cancel Rec
 
 ### V3.5 table release
 All orders cancelled in a session automatically clear its table lock and pending service requests/drafts; original guest can read cancellation history for 12 hours but cannot place further orders. Admin generates the invoice after food is served, then can manually release without payment settlement. POS release button stays enabled; backend blocks active food or unresolved prices, generates the invoice automatically if necessary and retains unpaid balances. No 30-minute auto-release timer. Existing legacy release API remains compatible.
+
+### V3.6 occupied-table release and POS override
+Available tables hide Release Table. Admin release requires served orders and generated invoice. POS can explicitly override with a reason and confirmation for the current session; confirmed noncancelled items are invoiced, pending unpriced drafts cancelled, remaining tickets tagged Released table / Pickup, and the lock freed. Active pickup tickets do not block new dining sessions. Invoiced tickets cannot be cancelled under the original cancellation policy. Outstanding balances remain unpaid until actually collected. No timer.
