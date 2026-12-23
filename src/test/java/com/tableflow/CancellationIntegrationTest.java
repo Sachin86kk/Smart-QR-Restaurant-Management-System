@@ -8,7 +8,7 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest
 class CancellationIntegrationTest {
- @Autowired RestaurantService svc; @Autowired V3Service pos; @Autowired RestaurantRepository db; @Autowired ObjectMapper json;
+ @Autowired DailyReportService reports; @Autowired RestaurantService svc; @Autowired V3Service pos; @Autowired RestaurantRepository db; @Autowired ObjectMapper json;
  JsonNode j(String s)throws Exception{return json.readTree(s);}
  String login(String role)throws Exception{return "Bearer "+svc.login(j("{\"role\":\""+role+"\",\"password\":\"test-"+role+"-password\"}")).get("token");}
  long n(Map<String,Object> r,String k){return ((Number)r.get(k)).longValue();}
@@ -102,6 +102,31 @@ class CancellationIntegrationTest {
  assertEquals(86400,n(historical,"end")-n(historical,"start"));
  assertEquals(400,assertThrows(ApiException.class,()->svc.staff(a,"invalid")).status);
  assertNull(svc.staff(k,priorDate).get("order_day"));
+ var report=reports.report(a,"");
+ var summary=(Map<String,Object>)report.get("summary");
+ assertEquals(n(adjusted,"total"),n(summary,"collected"));
+ assertEquals(n(adjusted,"cash"),n(summary,"cash"));
+ assertEquals(n(adjusted,"upi"),n(summary,"upi"));
+ assertEquals(n(adjusted,"payment_count"),n(summary,"payment_count"));
+ var allOrders=(List<Map<String,Object>>)report.get("orders");
+ assertTrue(allOrders.stream().anyMatch(o->n(o,"id")==one&&"Cancelled".equals(o.get("status"))));
+ assertTrue(allOrders.stream().anyMatch(o->n(o,"id")==eight&&o.get("detached_at")!=null));
+ assertTrue(allOrders.stream().anyMatch(o->n(o,"id")==nine&&!((List<?>)o.get("items")).isEmpty()));
+ var ledger=(List<Map<String,Object>>)report.get("invoices");
+ assertTrue(ledger.stream().anyMatch(i->n(i,"id")==newBill&&n(i,"received_today")==outstanding-first&&n(i,"balance")==0));
+ assertTrue(ledger.stream().anyMatch(i->n(i,"id")==pickupBill&&n(i,"balance")>0));
+ var historicalReport=reports.report(a,priorDate);
+ assertEquals(n(historical,"total"),n((Map<String,Object>)historicalReport.get("summary"),"collected"));
+ assertEquals(403,assertThrows(ApiException.class,()->reports.report(w,"")).status);
+ assertEquals(400,assertThrows(ApiException.class,()->reports.report(a,"bad")).status);
+ try(var pdf=org.apache.pdfbox.Loader.loadPDF(DailyReportPdf.render(report))){
+  String body=new org.apache.pdfbox.text.PDFTextStripper().getText(pdf);
+  assertTrue(body.contains("Daily operations & payment report"));
+  assertTrue(body.contains("Payment transaction history"));
+  assertTrue(body.contains("Invoice and outstanding ledger"));
+  assertTrue(body.contains("daily-test-reference-987"));
+ }
+
 
 
  }
