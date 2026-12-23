@@ -15,3 +15,6 @@ Additive Flyway V2 migration; all V2 routes retained. Admin/waiter operations co
 
 ### V3.1 simplified POS
 The operations link now opens a table-first POS, bill history and optional More settings. Waiter activation codes have been retired; QR scanning works without codes, and the first successful order claims the table. Existing dining locks and QR tokens are preserved. Old activation endpoint returns 410 and the versioned join endpoint still accepts joins without a code. Existing invoice settlement and staff authorization remain unchanged.
+
+### V3.2 waiter add-on orders
+Waiter queue lists active dining tables with Add item. Catalogue items use current server-side menu price and normal atomic recipe inventory deduction. Off-menu items can be priced immediately or saved as unpriced drafts, then confirmed later. Confirmation creates exactly one linked kitchen order in the same guest session. Pending drafts appear to staff and guest but are not billable; billing and release are blocked until they are priced or cancelled. Staff and guest display parent and sub-order IDs. Final invoice includes served extras and preserves existing payment rules. Off-menu ingredients/costs cannot be inferred and are not auto-deducted; custom costs remain unrecorded. Finalized invoices cannot be modified by waiter extras. No V1/V2 changes.
