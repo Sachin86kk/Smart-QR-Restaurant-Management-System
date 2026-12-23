@@ -22,6 +22,8 @@ public class RestaurantController {
  @GetMapping("/api/staff") Object staff(@RequestHeader(value="Authorization",defaultValue="") String a){return svc.staff(a);}
  @PostMapping("/api/orders") Object order(@RequestHeader(value="X-Guest",defaultValue="") String g,@RequestBody JsonNode d){return svc.order(g,d);}
  @PostMapping("/api/orders/{id}/status") Object status(@RequestHeader(value="Authorization",defaultValue="") String a,@PathVariable long id,@RequestBody JsonNode d){return svc.orderStatus(a,id,d);}
+ @PostMapping("/api/v3/orders/{id}/cancel") Object customerCancel(@RequestHeader(value="X-Guest",defaultValue="") String g,@PathVariable long id,@RequestBody JsonNode d){return svc.customerCancel(g,id,d);}
+ @PostMapping("/api/v3/tables/{id}/release") Object releaseSettled(@RequestHeader(value="Authorization",defaultValue="") String a,@PathVariable long id){return svc.releaseSettled(a,id);}
  @PostMapping("/api/calls") Object call(@RequestHeader(value="X-Guest",defaultValue="") String g,@RequestBody JsonNode d){return svc.call(g,d);}
  @PostMapping("/api/calls/{id}/status") Object callStatus(@RequestHeader(value="Authorization",defaultValue="") String a,@PathVariable long id,@RequestBody JsonNode d){return svc.callStatus(a,id,d);}
  @PostMapping("/api/tables") Object table(@RequestHeader(value="Authorization",defaultValue="") String a,@RequestBody JsonNode d){return svc.addTable(a,d);}
